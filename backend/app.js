@@ -6,6 +6,12 @@ import cookieParser from "cookie-parser";
 import { rateLimit } from "express-rate-limit";
 import { createAnalysisJob } from "./controllers/analysis.controller.js";
 
+import {
+  registerUser,
+  loginUser,
+  logoutUser,
+} from "./controllers/auth.controller.js";
+
 const app = express();
 
 // Security middleware
@@ -55,6 +61,12 @@ app.get("/api/health", (req, res) => {
 
 // Analysis route
 app.post("/api/analysis", createAnalysisJob);
+
+// Auth routes
+app.post("/api/auth/register", registerUser);
+app.post("/api/auth/login", loginUser);
+app.post("/api/auth/logout", logoutUser);
+
 
 // 404 handler
 app.use((req, res) => {
