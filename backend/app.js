@@ -4,6 +4,7 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { rateLimit } from "express-rate-limit";
+import { createAnalysisJob } from "./controllers/analysis.controller.js";
 
 const app = express();
 
@@ -51,6 +52,9 @@ app.get("/api/health", (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+// Analysis route
+app.post("/api/analysis", createAnalysisJob);
 
 // 404 handler
 app.use((req, res) => {
