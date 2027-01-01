@@ -8,10 +8,13 @@ import { rateLimit } from "express-rate-limit";
 import { protect } from "./middleware/auth.middleware.js";
 import { createAnalysisJob } from "./controllers/analysis.controller.js";
 
+
 import {
   registerUser,
   loginUser,
   logoutUser,
+  connectGithub,
+  githubCallback,
 } from "./controllers/auth.controller.js";
 
 const app = express();
@@ -68,6 +71,10 @@ app.post("/api/analysis", createAnalysisJob);
 app.post("/api/auth/register", registerUser);
 app.post("/api/auth/login", loginUser);
 app.post("/api/auth/logout", logoutUser);
+
+// GitHub OAuth
+app.get("/api/auth/github", protect, connectGithub);
+app.get("/api/auth/github/callback", protect, githubCallback);
 
 app.get("/api/auth/me", protect, (req, res) => {
   res.status(200).json({
