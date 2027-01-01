@@ -4,6 +4,8 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { rateLimit } from "express-rate-limit";
+
+import { protect } from "./middleware/auth.middleware.js";
 import { createAnalysisJob } from "./controllers/analysis.controller.js";
 
 import {
@@ -67,6 +69,13 @@ app.post("/api/auth/register", registerUser);
 app.post("/api/auth/login", loginUser);
 app.post("/api/auth/logout", logoutUser);
 
+app.get("/api/auth/me", protect, (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Authenticated successfully",
+    userId: req.user.id,
+  });
+});
 
 // 404 handler
 app.use((req, res) => {
