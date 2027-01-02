@@ -1,10 +1,11 @@
 
 import { Octokit } from "@octokit/rest";
 import User from "../models/User.js";
+import Repository from "../models/Repository.js";
 
 export const getGithubRepositories = async (req, res, next) => {
   try {
-    // Find logged-in user and get GitHub access token
+    // Find logged-in user
     const user = await User.findById(req.user.id)
       .select("+githubAccessToken");
 
@@ -28,22 +29,49 @@ export const getGithubRepositories = async (req, res, next) => {
       visibility: "all",
     });
 
-    const repositories = response.data.map((repo) => ({
-      id: repo.id,
-      name: repo.name,
-      fullName: repo.full_name,
-      description: repo.description,
-      private: repo.private,
-      htmlUrl: repo.html_url,
-      language: repo.language,
-      defaultBranch: repo.default_branch,
-      updatedAt: repo.updated_at,
+    const repositories = response.data;
+
+    // Save or update repositories in MongoDB
+    const operations = repositories.map((repo) => ({
+      updateOne: {
+        filter: {
+          userId: user._id,
+          githubRepoId: repo.id,
+        },
+        update: {
+          $set: {
+            name: repo.name,
+            fullName: repo.full_name,
+            description: repo.description,
+            htmlUrl: repo.html_url,
+            private: repo.private,
+            language: repo.language,
+            defaultBranch: repo.default_branch,
+            lastSyncedAt: new Date(),
+          },
+          $setOnInsert: {
+            userId: user._id,
+            githubRepoId: repo.id,
+          },
+        },
+        upsert: true,
+      },
     }));
+
+    if (operations.length > 0) {
+      await Repository.bulkWrite(operations);
+    }
+
+    // Return saved repository information
+    const savedRepositories = await Repository.find({
+      userId: user._id,
+    }).sort({ updatedAt: -1 });
 
     return res.status(200).json({
       success: true,
-      total: repositories.length,
-      repositories,
+      message: "Repositories fetched and saved successfully",
+      total: savedRepositories.length,
+      repositories: savedRepositories,
     });
   } catch (error) {
     next(error);
