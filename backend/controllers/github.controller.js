@@ -1,4 +1,5 @@
 import { fetchGithubRepositories } from "../services/github.service.js";
+import repositorySyncQueue from "../queues/repositorySync.queue.js";
 
 
 import {
@@ -135,19 +136,20 @@ export const getDisconnectedRepositories = async (req, res) => {
   }
 };
 
+
 export const syncAllRepositoriesController = async (req, res) => {
   try {
-    const result = await syncAllRepositories(req.user.id);
+    const job = await repositorySyncQueue.add(
+      "sync-all-repositories",
+      {
+        userId: req.user.id,
+      }
+    );
 
-    if (!result.success) {
-      return res.status(result.status || 400).json(result);
-    }
-
-    return res.status(200).json({
+    return res.status(202).json({
       success: true,
-      message: "Repositories synchronized successfully",
-      total: result.total,
-      repositories: result.repositories,
+      message: "Repository synchronization job added successfully",
+      jobId: job.id,
     });
   } catch (error) {
     return res.status(500).json({
@@ -156,6 +158,7 @@ export const syncAllRepositoriesController = async (req, res) => {
     });
   }
 };
+
 
 
 export const syncSingleRepositoryController = async (req, res) => {
