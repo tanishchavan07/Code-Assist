@@ -53,6 +53,10 @@ const repositorySchema = new mongoose.Schema(
       type: Date,
       default: Date.now,
     },
+    isConnected: {
+    type: Boolean,
+    default: false,
+    },
   },
   {
     timestamps: true,

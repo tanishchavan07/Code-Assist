@@ -77,3 +77,45 @@ export const getGithubRepositories = async (req, res, next) => {
     next(error);
   }
 };
+
+
+// to check which repo is select by user for analysis
+export const connectRepository = async (req, res, next) => {
+  try {
+    const { repositoryId } = req.body;
+
+    if (!repositoryId) {
+      return res.status(400).json({
+        success: false,
+        message: "Repository ID is required",
+      });
+    }
+
+    // Find repository belonging to logged-in user
+    const repository = await Repository.findOneAndUpdate(
+      {
+        _id: repositoryId,
+        userId: req.user.id,
+      },
+      {
+        isConnected: true,
+      },
+      { new: true }
+    );
+
+    if (!repository) {
+      return res.status(404).json({
+        success: false,
+        message: "Repository not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Repository connected successfully",
+      repository,
+    });
+  } catch (error) {
+    next(error);
+  }
+};

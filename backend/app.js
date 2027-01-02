@@ -18,7 +18,10 @@ import {
 } from "./controllers/auth.controller.js";
 
 // about github processing
-import { getGithubRepositories } from "./controllers/github.controller.js";
+import { 
+  getGithubRepositories,
+  connectRepository, 
+ } from "./controllers/github.controller.js";
 
 const app = express();
 
@@ -81,6 +84,7 @@ app.get("/api/auth/github/callback", protect, githubCallback);
 
 // github controller overall
 app.get( "/api/github/repositories", protect, getGithubRepositories );
+app.patch("/api/github/repositories/connect", protect, connectRepository ); //update only one field so patch
 
 app.get("/api/auth/me", protect, (req, res) => {
   res.status(200).json({
