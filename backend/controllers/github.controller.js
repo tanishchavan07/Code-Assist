@@ -1,10 +1,14 @@
 import { fetchGithubRepositories } from "../services/github.service.js";
+
+
 import {
   saveOrUpdateRepositories,
   connectRepositoryById,
   disconnectRepositoryById,
   getConnectedRepositoriesByUser,
-  getDisConnectedRepositoriesByUser 
+  getDisConnectedRepositoriesByUser ,
+  syncAllRepositories,
+  syncSingleRepository ,
 } from "../services/repository.service.js";
 
 export const getGithubRepositories = async (req, res, next) => {
@@ -122,6 +126,55 @@ export const getDisconnectedRepositories = async (req, res) => {
       success: true,
       total: repositories.length,
       repositories,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const syncAllRepositoriesController = async (req, res) => {
+  try {
+    const result = await syncAllRepositories(req.user.id);
+
+    if (!result.success) {
+      return res.status(result.status || 400).json(result);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Repositories synchronized successfully",
+      total: result.total,
+      repositories: result.repositories,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+
+export const syncSingleRepositoryController = async (req, res) => {
+  try {
+    const { repositoryId } = req.params;
+
+    const result = await syncSingleRepository(
+      req.user.id,
+      repositoryId
+    );
+
+    if (!result.success) {
+      return res.status(result.status || 500).json(result);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Repository synchronized successfully",
+      repository: result.repository,
     });
   } catch (error) {
     return res.status(500).json({

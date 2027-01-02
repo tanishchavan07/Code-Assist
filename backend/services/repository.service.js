@@ -1,5 +1,8 @@
 import Repository from "../models/Repository.js";
 
+import { fetchGithubRepositories ,fetchSingleGithubRepository } from "./github.service.js";
+
+
 export const saveOrUpdateRepositories = async (userId, repositories) => {
   // Save or update repositories in MongoDB
   const operations = repositories.map((repo) => ({
@@ -74,4 +77,91 @@ export const getDisConnectedRepositoriesByUser = async (userId) => {
     userId,
     isConnected: false,
   }).sort({ updatedAt: -1 });
+};
+
+
+
+
+
+// Synchronize all repositories for a user
+export const syncAllRepositories = async (userId) => {
+  // 1. Fetch latest repositories from GitHub
+  const result = await fetchGithubRepositories(userId);
+
+  if (!result.success) {
+    return result;
+  }
+
+  // 2. Save new repositories and update existing ones
+  const repositories = await saveOrUpdateRepositories(
+    userId,
+    result.repositories
+  );
+
+  // 3. Return synchronized repositories
+  return {
+    success: true,
+    total: repositories.length,
+    repositories,
+  };
+};
+
+
+
+export const syncSingleRepository = async (userId, repositoryId) => {
+  // Find repository belonging to logged-in user
+  const existingRepository = await Repository.findOne({
+    _id: repositoryId,
+    userId,
+  });
+
+  if (!existingRepository) {
+    return {
+      success: false,
+      status: 404,
+      message: "Repository not found",
+    };
+  }
+
+  // Get owner and repository name
+  const [owner, repo] = existingRepository.fullName.split("/");
+
+  // Fetch latest repository details from GitHub
+  const result = await fetchSingleGithubRepository(
+    userId,
+    owner,
+    repo
+  );
+
+  if (!result.success) {
+    return result;
+  }
+
+  const githubRepo = result.repository;
+
+  // Update only the selected MongoDB repository
+  const updatedRepository = await Repository.findOneAndUpdate(
+    {
+      _id: repositoryId,
+      userId,
+    },
+    {
+      $set: {
+        name: githubRepo.name,
+        fullName: githubRepo.full_name,
+        description: githubRepo.description,
+        htmlUrl: githubRepo.html_url,
+        private: githubRepo.private,
+        language: githubRepo.language,
+        defaultBranch: githubRepo.default_branch,
+        lastSyncedAt: new Date(),
+      },
+    },
+    { new: true }
+  );
+
+  return {
+    success: true,
+    repository: updatedRepository,
+  };
 };

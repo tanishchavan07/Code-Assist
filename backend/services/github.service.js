@@ -69,7 +69,40 @@ export const saveGithubAccount = async (userId, githubUser, accessToken) => {
 };
 
 export const fetchGithubRepositories = async (userId) => {
-  // Find logged-in user
+   // Find logged-in user
+  const user = await User.findById(userId).select("+githubAccessToken");
+
+  if (!user || !user.isGithubConnected || !user.githubAccessToken) {
+    return {
+      success: false,
+      status: 400,
+      message: "GitHub account is not connected",
+    };
+  }
+// Connect to GitHub API
+  const octokit = new Octokit({
+    auth: user.githubAccessToken,
+  });
+// Fetch repositories
+  const repositories = await octokit.paginate(
+    octokit.rest.repos.listForAuthenticatedUser,
+    {
+      sort: "updated",
+      per_page: 100,
+      visibility: "all",
+    }
+  );
+
+  return {
+    success: true,
+    userId: user._id,
+    repositories,
+  };
+};
+
+
+
+export const fetchSingleGithubRepository = async (userId, owner, repo) => {
   const user = await User.findById(userId).select("+githubAccessToken");
 
   if (!user || !user.isGithubConnected || !user.githubAccessToken) {
@@ -80,22 +113,17 @@ export const fetchGithubRepositories = async (userId) => {
     };
   }
 
-  // Connect to GitHub API
   const octokit = new Octokit({
     auth: user.githubAccessToken,
   });
 
-  // Fetch repositories
-  const response = await octokit.rest.repos.listForAuthenticatedUser({
-    sort: "updated",
-    per_page: 100,
-    page: 1,
-    visibility: "all",
+  const response = await octokit.rest.repos.get({
+    owner,
+    repo,
   });
 
   return {
     success: true,
-    userId: user._id,
-    repositories: response.data,
+    repository: response.data,
   };
 };

@@ -24,6 +24,9 @@ import {
   disconnectRepository,
   getConnectedRepositories,
   getDisconnectedRepositories,
+  syncAllRepositoriesController,
+  syncSingleRepositoryController,
+  
  } from "./controllers/github.controller.js";
 
 
@@ -93,6 +96,8 @@ app.patch("/api/github/repositories/connect", protect, connectRepository ); //up
 app.patch("/api/github/repositories/disconnect", protect, disconnectRepository);
 app.get("/api/github/repositories/connected", protect, getConnectedRepositories);
 app.get("/api/github/repositories/disconnected", protect, getDisconnectedRepositories);
+app.post("/api/github/repositories/sync", protect, syncAllRepositoriesController);
+app.post("/api/github/repositories/:repositoryId/sync", protect, syncSingleRepositoryController);
 
 
 app.get("/api/auth/me", protect, (req, res) => {
