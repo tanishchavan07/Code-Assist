@@ -21,7 +21,11 @@ import {
 import { 
   getGithubRepositories,
   connectRepository, 
+  disconnectRepository,
+  getConnectedRepositories,
+  getDisconnectedRepositories,
  } from "./controllers/github.controller.js";
+
 
 const app = express();
 
@@ -84,7 +88,12 @@ app.get("/api/auth/github/callback", protect, githubCallback);
 
 // github controller overall
 app.get( "/api/github/repositories", protect, getGithubRepositories );
+app.get("/api/github/repositories/connected", protect, getConnectedRepositories);
 app.patch("/api/github/repositories/connect", protect, connectRepository ); //update only one field so patch
+app.patch("/api/github/repositories/disconnect", protect, disconnectRepository);
+app.get("/api/github/repositories/connected", protect, getConnectedRepositories);
+app.get("/api/github/repositories/disconnected", protect, getDisconnectedRepositories);
+
 
 app.get("/api/auth/me", protect, (req, res) => {
   res.status(200).json({

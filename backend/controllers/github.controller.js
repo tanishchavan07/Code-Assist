@@ -1,71 +1,27 @@
-
-import { Octokit } from "@octokit/rest";
-import User from "../models/User.js";
-import Repository from "../models/Repository.js";
+import { fetchGithubRepositories } from "../services/github.service.js";
+import {
+  saveOrUpdateRepositories,
+  connectRepositoryById,
+  disconnectRepositoryById,
+  getConnectedRepositoriesByUser,
+  getDisConnectedRepositoriesByUser 
+} from "../services/repository.service.js";
 
 export const getGithubRepositories = async (req, res, next) => {
   try {
-    // Find logged-in user
-    const user = await User.findById(req.user.id)
-      .select("+githubAccessToken");
+    const result = await fetchGithubRepositories(req.user.id);
 
-    if (!user || !user.isGithubConnected || !user.githubAccessToken) {
-      return res.status(400).json({
+    if (!result.success) {
+      return res.status(result.status).json({
         success: false,
-        message: "GitHub account is not connected",
+        message: result.message,
       });
     }
 
-    // Connect to GitHub API
-    const octokit = new Octokit({
-      auth: user.githubAccessToken,
-    });
-
-    // Fetch repositories
-    const response = await octokit.rest.repos.listForAuthenticatedUser({
-      sort: "updated",
-      per_page: 100,
-      page: 1,
-      visibility: "all",
-    });
-
-    const repositories = response.data;
-
-    // Save or update repositories in MongoDB
-    const operations = repositories.map((repo) => ({
-      updateOne: {
-        filter: {
-          userId: user._id,
-          githubRepoId: repo.id,
-        },
-        update: {
-          $set: {
-            name: repo.name,
-            fullName: repo.full_name,
-            description: repo.description,
-            htmlUrl: repo.html_url,
-            private: repo.private,
-            language: repo.language,
-            defaultBranch: repo.default_branch,
-            lastSyncedAt: new Date(),
-          },
-          $setOnInsert: {
-            userId: user._id,
-            githubRepoId: repo.id,
-          },
-        },
-        upsert: true,
-      },
-    }));
-
-    if (operations.length > 0) {
-      await Repository.bulkWrite(operations);
-    }
-
-    // Return saved repository information
-    const savedRepositories = await Repository.find({
-      userId: user._id,
-    }).sort({ updatedAt: -1 });
+    const savedRepositories = await saveOrUpdateRepositories(
+      result.userId,
+      result.repositories
+    );
 
     return res.status(200).json({
       success: true,
@@ -77,7 +33,6 @@ export const getGithubRepositories = async (req, res, next) => {
     next(error);
   }
 };
-
 
 // to check which repo is select by user for analysis
 export const connectRepository = async (req, res, next) => {
@@ -91,17 +46,7 @@ export const connectRepository = async (req, res, next) => {
       });
     }
 
-    // Find repository belonging to logged-in user
-    const repository = await Repository.findOneAndUpdate(
-      {
-        _id: repositoryId,
-        userId: req.user.id,
-      },
-      {
-        isConnected: true,
-      },
-      { new: true }
-    );
+    const repository = await connectRepositoryById(req.user.id, repositoryId);
 
     if (!repository) {
       return res.status(404).json({
@@ -117,5 +62,71 @@ export const connectRepository = async (req, res, next) => {
     });
   } catch (error) {
     next(error);
+  }
+};
+
+export const disconnectRepository = async (req, res, next) => {
+  try {
+    const { repositoryId } = req.body;
+
+    if (!repositoryId) {
+      return res.status(400).json({
+        success: false,
+        message: "Repository ID is required",
+      });
+    }
+
+    const repository = await disconnectRepositoryById(
+      req.user.id,
+      repositoryId
+    );
+
+    if (!repository) {
+      return res.status(404).json({
+        success: false,
+        message: "Repository not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Repository disconnected successfully",
+      repository,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// get connected repo
+export const getConnectedRepositories = async (req, res, next) => {
+  try {
+    const repositories = await getConnectedRepositoriesByUser(req.user.id);
+
+    return res.status(200).json({
+      success: true,
+      total: repositories.length,
+      repositories,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+//get disconnected repo
+export const getDisconnectedRepositories = async (req, res) => {
+  try {
+    const repositories = await getDisConnectedRepositoriesByUser(req.user.id);
+
+    return res.status(200).json({
+      success: true,
+      total: repositories.length,
+      repositories,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
   }
 };
